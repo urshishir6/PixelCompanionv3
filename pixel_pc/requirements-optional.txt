@@ -1,0 +1,5 @@
+# Nothing here is required. Install only what you want:
+faster-whisper     # free speech recognition on your PC (Pixel's "ears"). openai-whisper (pip install openai-whisper) also works
+edge-tts           # free neural voice (Pixel's voice). Uses Microsoft's online service; unofficial, may change
+pycaw              # Windows only: exact "set volume to 40%"
+comtypes           # Windows only: needed by pycaw

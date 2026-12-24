@@ -1,0 +1,52 @@
+name: Build Pixel APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate project and verify files
+        id: loc
+        shell: bash
+        run: |
+          S=$(find . -name settings.gradle.kts -not -path "*/build/*" | head -1)
+          [ -n "$S" ] || { echo "::error::settings.gradle.kts not found in the repo"; exit 1; }
+          D=$(dirname "$S")
+          echo "dir=$D" >> "$GITHUB_OUTPUT"
+          echo "Project root: $D"
+          ls -la "$D" "$D/app" || true
+          [ -f "$D/app/build.gradle.kts" ] || { echo "::error::app/build.gradle.kts is missing from the repo. Push the whole folder with git."; exit 1; }
+          [ -f "$D/app/src/main/AndroidManifest.xml" ] || { echo "::error::app/src/main is missing from the repo."; exit 1; }
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Build debug and release APKs
+        working-directory: ${{ steps.loc.outputs.dir }}
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease 2>&1 | tee build.log
+
+      - name: Show the first errors
+        if: failure()
+        working-directory: ${{ steps.loc.outputs.dir }}
+        shell: bash
+        run: |
+          grep -nE 'error:|^e: |FAILED|What went wrong|Could not|not found' build.log | head -40 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-apk
+          path: |
+            ${{ steps.loc.outputs.dir }}/app/build/outputs/apk/release/*.apk
+            ${{ steps.loc.outputs.dir }}/app/build/outputs/apk/debug/*.apk
